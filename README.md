@@ -1,4 +1,4 @@
-# agent-skills
+# my-ai
 
 Personal AI setup: skills for every Claude Code session, and the tools they use.
 
@@ -14,6 +14,6 @@ in their repo (`.claude/skills`); neither belongs here.
 Setup on a new machine:
 
 ```sh
-git clone git@github.com:tfishwick/agent-skills.git ~/t/agent-skills
-ln -s ~/t/agent-skills/skills ~/.claude/skills
+git clone git@github.com:tfishwick/my-ai.git ~/t/my-ai
+ln -s ~/t/my-ai/skills ~/.claude/skills
 ```

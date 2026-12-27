@@ -1,4 +1,4 @@
-# agent-skills
+# my-ai
 
 Keep everything here generic. Nothing about where it came from.
 
