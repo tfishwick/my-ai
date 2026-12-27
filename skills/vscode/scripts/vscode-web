@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# One shared web VS Code on localhost. Usage: vscode-web open [folder] | setup | stop
+set -euo pipefail
+
+port=8766 # VS Code keeps user settings per address, so don't change it
+state="${XDG_STATE_HOME:-$HOME/.local/state}/vscode-web"
+token_file="$state/token"
+extensions=(
+  vscodevim.vim
+  anthropic.claude-code
+  golang.go
+  zxh404.vscode-proto3
+  esbenp.prettier-vscode
+  dbaeumer.vscode-eslint
+  yzhang.markdown-all-in-one
+  ms-vscode.makefile-tools
+)
+
+die() { echo "vscode-web: $*" >&2; exit 1; }
+
+[ -n "${T3CODE_THREAD_ID:-}" ] || die "/vscode only works in a T3 Code thread"
+
+# True if our own server answers. The token goes through stdin to keep it out of `ps`.
+ours() {
+  [ -s "$token_file" ] || return 1
+  local code
+  code=$(printf 'url = "http://127.0.0.1:%s/?tkn=%s"\n' "$port" "$(cat "$token_file")" |
+    curl -s -m 5 -o /dev/null -w '%{http_code}' -K -) || return 1
+  [ "$code" = 200 ] || [ "$code" = 302 ]
+}
+
+# Writes the desktop app's settings, plus colors from the current T3 theme, where prepare-page.js can fetch them.
+export_settings() {
+  local user="$HOME/Library/Application Support/Code/User"
+  [ -d "$user" ] || user="${XDG_CONFIG_HOME:-$HOME/.config}/Code/User"
+  python3 "$(dirname "$0")/web-settings.py" "$user/settings.json" >"$state/settings.json"
+  if [ -f "$user/keybindings.json" ]; then cp "$user/keybindings.json" "$state/keybindings.json"; else echo '[]' >"$state/keybindings.json"; fi
+}
+
+case "${1:-}" in
+setup)
+  server="$HOME/.vscode/cli/serve-web/$(code --version | sed -n 2p)/bin/code-server"
+  [ -x "$server" ] || die "run 'open' and load the page once first, so VS Code downloads its server"
+  have=$("$server" --list-extensions)
+  for ext in "${extensions[@]}"; do
+    grep -qix "$ext" <<<"$have" || "$server" --install-extension "$ext" || echo "vscode-web: couldn't install $ext" >&2
+  done
+  ;;
+open)
+  folder="${2:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+  [ -d "$folder" ] || die "no such folder: $folder"
+  folder=$(cd "$folder" && pwd -P)
+  if ! ours; then
+    command -v code >/dev/null || die "the 'code' command isn't installed (VS Code: Shell Command: Install 'code' command in PATH)"
+    if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then die "port $port is used by something else"; fi
+    mkdir -p "$state"
+    chmod 700 "$state"
+    [ -s "$token_file" ] || (umask 077 && openssl rand -hex 20 >"$token_file")
+    # Own session and a clean environment: T3 Code ties servers carrying a thread's variables to that
+    # thread, and this one is shared, so it has to outlive the thread's agent.
+    python3 - "$state/log" env -i HOME="$HOME" USER="$USER" SHELL="${SHELL:-/bin/bash}" PATH="$PATH" \
+      TMPDIR="${TMPDIR:-/tmp}" LANG="${LANG:-en_US.UTF-8}" ${SSH_AUTH_SOCK:+SSH_AUTH_SOCK="$SSH_AUTH_SOCK"} \
+      code serve-web --host 127.0.0.1 --port "$port" --connection-token-file "$token_file" \
+      --accept-server-license-terms <<'PY'
+import subprocess, sys
+subprocess.Popen(sys.argv[2:], stdin=subprocess.DEVNULL, stdout=open(sys.argv[1], "w"),
+                 stderr=subprocess.STDOUT, start_new_session=True)
+PY
+    # The first start after a VS Code update downloads the server, which can take a while.
+    for _ in $(seq 90); do ours && break; sleep 1; done
+    ours || die "didn't start, see $state/log"
+  fi
+  export_settings
+  python3 -c 'import sys, urllib.parse as u
+print("http://127.0.0.1:%s/?%s" % (sys.argv[1], u.urlencode({"tkn": sys.stdin.read().strip(), "folder": sys.argv[2]})))' \
+    "$port" "$folder" <"$token_file"
+  ;;
+stop)
+  if pkill -f -- "--connection-token-file $token_file"; then echo "stopped"; else echo "not running"; fi
+  ;;
+*) die "usage: vscode-web open [folder] | setup | stop" ;;
+esac
