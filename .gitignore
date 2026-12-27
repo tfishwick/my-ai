@@ -1,0 +1,11 @@
+# Written by the Claude Code app into ~/.claude/skills (this folder); not ours to track.
+skills/synced/
+skills/.trash/
+
+node_modules/
+.env*
+!.env.example
+.next/
+dist/
+build/
+.DS_Store
