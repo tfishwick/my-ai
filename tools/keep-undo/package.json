@@ -2,7 +2,7 @@
   "name": "keep-undo",
   "displayName": "Keep / Undo",
   "description": "Review unstaged changes chunk by chunk: Keep stages, Undo restores.",
-  "version": "0.5.0",
+  "version": "0.6.2",
   "publisher": "local",
   "private": true,
   "license": "UNLICENSED",
@@ -36,7 +36,7 @@
       { "command": "keepUndo.send", "title": "Send to T3 Thread…", "category": "Keep / Undo" },
       { "command": "keepUndo.openT3", "title": "Open in T3", "category": "Keep / Undo" },
       { "command": "keepUndo.repo", "title": "Choose Repository", "category": "Keep / Undo" },
-      { "command": "keepUndo.keepAll", "title": "Keep All", "category": "Keep / Undo" },
+      { "command": "keepUndo.keepAll", "title": "Stage All", "category": "Keep / Undo" },
       { "command": "keepUndo.undoAll", "title": "Undo All", "category": "Keep / Undo" }
     ],
     "menus": {

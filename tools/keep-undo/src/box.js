@@ -12,8 +12,8 @@ const available = (() => {
   try { vscode.window.createWebviewTextEditorInset(undefined, 0, 1); return true; } catch (e) { return !(e instanceof TypeError && /not a function/.test(e.message)) && !/proposal/i.test(e.message); }
 })();
 
-// Extensions can't float anything over the code: an inset always takes up rows. So the inset is made about a pixel high
-// and this style, carried by a decoration that is never used, lets its frame hang over the lines below. `:not(&)` is
+// Extensions can't float anything over the code: an inset always takes up rows. So the inset is made far
+// thinner than a pixel (or the code shifts as it moves from change to change), and this style, carried by a decoration that is never used, lets its frame hang over the lines below. `:not(&)` is
 // always true; it only makes the nested rule stand on its own. The box reports its height, and if the style ever stops
 // working (`floats` turns false) it goes back to having its own rows.
 const EDITOR = '.modified-in-monaco-diff-editor';
@@ -21,6 +21,8 @@ const style = (css) => vscode.window.createTextEditorDecorationType({ textDecora
 const floating = () => style(`${EDITOR} .view-zones > div > iframe.webview:not(&) { position: absolute !important; top: 4px !important; left: auto !important; right: 0 !important; width: 310px !important; height: 28px !important; }`);
 // Whole lines in one shade of red or green, without brighter words inside them.
 const plainColors = () => style(`.monaco-diff-editor :is(.char-insert, .char-delete):not(&) { background: transparent !important; border: 0 !important; }`);
+// Grok Build's own "Undo File / Keep File" bar. It is about its chat agent's edits, and its Undo knows nothing of later ones.
+const hideAgentBar = () => style('.breadcrumbs-extra-actions:not(&) { display: none !important; }');
 
 class Box {
   constructor(onPress) { this.onPress = onPress; this.floats = true; if (available) this.style = floating(); }
@@ -30,7 +32,7 @@ class Box {
     this.link = link;
     if (this.inset && this.editor === editor && this.line === line) return this.inset.webview.postMessage({ at, of });
     this.hide();
-    const inset = vscode.window.createWebviewTextEditorInset(editor, line, this.floats ? 0.05 : 2, { enableScripts: true });
+    const inset = vscode.window.createWebviewTextEditorInset(editor, line, this.floats ? 0.001 : 2, { enableScripts: true });
     Object.assign(this, { inset, editor, line });
     inset.onDidDispose(() => { if (this.inset === inset) this.inset = null; });
     inset.webview.onDidReceiveMessage((m) => {
@@ -78,4 +80,4 @@ setTimeout(() => api.postMessage({ height: innerHeight }), 400);
 </script></body></html>`;
 }
 
-module.exports = { Box, available, plainColors };
+module.exports = { Box, available, plainColors, hideAgentBar };

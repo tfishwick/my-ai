@@ -9,7 +9,7 @@ const path = require('path');
 const g = require('./git');
 const t3 = require('./t3');
 const { Panel } = require('./panel');
-const { Box, available: boxes, plainColors } = require('./box');
+const { Box, available: boxes, plainColors, hideAgentBar } = require('./box');
 
 const SCHEME = 'keep-undo'; // the left side of a review: the staged version ('empty' = a deleted file's right side)
 const TURN = 'keep-undo-turn'; // either side of a turn diff: a file as T3 saved it. Never kept or undone.
@@ -134,32 +134,65 @@ async function openTurn(f, s) {
   await vscode.commands.executeCommand('vscode.diff', turnUri(f, from), live ? vscode.Uri.file(f.id) : turnUri(f, to || ''), `${f.name} (${label})`);
 }
 
-async function chooseThread() {
-  const root = repo, s = t3s.get(root);
-  if (!s || !s.threads) return vscode.window.showInformationMessage(`No T3 threads here${s && s.error ? `: ${s.error}` : '.'}`);
-  const items = s.threads.map((t) => ({ t, label: t.title, description: t.status, detail: t.here ? 'This checkout' : `Other checkout: ${t.worktree || 'main folder'}` }));
-  items.sort((a, b) => b.t.here - a.t.here);
-  const pick = await vscode.window.showQuickPick(items, { placeHolder: `T3 threads for ${path.basename(root)}`, matchOnDetail: true });
-  if (!pick) return;
-  Object.assign(s, { picked: pick.t.id, range: null });
-  await readTurn(root);
-  showActive();
+// What each dropdown offers, for the panel's menu and for the command palette alike.
+// Each item: { label, note, group, on (the current one), pick }.
+const choices = {
+  async thread() {
+    const root = repo, s = t3s.get(root), now = threadOf(s);
+    if (!s || !s.threads) throw new Error(s && s.error ? s.error : 'No threads here.');
+    return [...s.threads].sort((a, b) => b.here - a.here).map((t) => ({
+      label: t.title, status: t.status, on: t === now, group: t.here ? 'This checkout' : 'Other checkouts',
+      note: t.here ? '' : path.basename(t.worktree || 'main folder'),
+      pick: async () => { Object.assign(s, { picked: t.id, range: null }); await readTurn(root); showActive(); },
+    }));
+  },
+
+  async range() {
+    const root = repo, s = t3s.get(root), t = threadOf(s);
+    if (!t || !t.here) return [];
+    const [snaps, asked] = await Promise.all([t3.snapshots(root, t.id), t3.prompts(t.id).catch(() => ({}))]);
+    const item = (range, label, note, group) => ({
+      label, note, group, on: (s.range ?? null) === range,
+      pick: async () => { if (threadOf(s) !== t && threadOf(s)?.id !== t.id) return; s.range = range; await readTurn(root); showActive(); },
+    });
+    const items = [item(null, 'All unstaged', '', 'Keep and undo')];
+    if (snaps[t.turn - 1]) items.push(item('last', 'Since last prompt', asked[t.turn], 'View only'));
+    for (const n of Object.keys(snaps).map(Number).sort((a, b) => b - a)) {
+      if (n && snaps[n - 1]) items.push(item(n, `Turn ${n}`, asked[n], 'View only'));
+    }
+    return items;
+  },
+
+  async repo() {
+    return api.repositories.map((r) => r.rootUri.fsPath).map((root) => ({
+      label: path.basename(root), note: `${inRepo(root).length} to review`, detail: root, on: root === repo,
+      pick: async () => { repo = root; loadThreads(repo); showActive(); },
+    }));
+  },
+};
+
+async function choose(kind, placeHolder) {
+  const items = [];
+  let group;
+  for (const c of await choices[kind]()) {
+    if (c.group && c.group !== group) items.push({ label: group = c.group, kind: vscode.QuickPickItemKind.Separator });
+    items.push({ label: c.label, description: [c.note, c.status, c.on && 'current'].filter(Boolean).join(' · '), detail: c.detail, c });
+  }
+  if (!items.length) return;
+  const pick = await vscode.window.showQuickPick(items, { placeHolder, matchOnDescription: true, matchOnDetail: true });
+  if (pick) await pick.c.pick();
 }
 
-async function chooseRange() {
-  const root = repo, s = t3s.get(root), t = threadOf(s);
-  if (!t || !t.here) return;
-  const [snaps, asked] = await Promise.all([t3.snapshots(root, t.id), t3.prompts(t.id).catch(() => ({}))]);
-  const items = [{ label: 'All unstaged', description: 'Keep and Undo', range: null }];
-  if (snaps[t.turn - 1]) items.push({ label: 'Since last prompt', description: asked[t.turn], range: 'last' });
-  for (const n of Object.keys(snaps).map(Number).sort((a, b) => b - a)) {
-    if (n && snaps[n - 1]) items.push({ label: `Turn ${n}`, description: asked[n], range: n });
-  }
-  const pick = await vscode.window.showQuickPick(items, { placeHolder: `Show changes from “${t.title}”`, matchOnDescription: true });
-  if (!pick) return;
-  s.range = pick.range;
-  await readTurn(root);
-  showActive();
+// The panel's own menu. The page only gets the texts; it answers with the menu's number and the row.
+let menu = { n: 0, items: [] };
+async function openMenu(kind) {
+  const n = menu.n + 1;
+  menu = { n, items: [] };
+  let items = [], error;
+  try { items = await choices[kind](); } catch (e) { error = e.message; }
+  if (menu.n !== n) return; // another menu was opened meanwhile
+  menu.items = items;
+  panel.menu({ n, kind, error, items: items.map(({ pick, ...c }) => c) });
 }
 
 // Send a message to the thread, with the file and selected lines, as /ide did.
@@ -193,7 +226,7 @@ function t3View() {
   const t = threadOf(s);
   if (!t) return { title: 'Choose a T3 thread', status: '' };
   const turn = s.range != null;
-  return { id: t.id, title: t.title, status: t.status, ranges: t.here, turn, range: !turn ? 'All unstaged' : s.range === 'last' ? 'Since last prompt' : `Turn ${s.range}` };
+  return { id: t.id, title: t.title, status: t.status, ranges: t.here, turn, range: !turn ? 'All unstaged' : s.range === 'last' ? 'Last prompt' : `Turn ${s.range}` };
 }
 
 // Show the repository of the file being looked at. Files outside every repository change nothing.
@@ -205,14 +238,16 @@ function follow() {
   showActive();
 }
 
-async function choose() {
-  const items = api.repositories.map((r) => r.rootUri.fsPath)
-    .map((root) => ({ root, label: path.basename(root), description: `${inRepo(root).length} to review`, detail: root }));
-  const pick = await vscode.window.showQuickPick(items, { placeHolder: 'Review changes in…' });
-  if (pick) { repo = pick.root; loadThreads(repo); showActive(); }
+// Two sets of Undo buttons is one too many, so Grok Build's bar is away while a review or a turn is the active tab.
+let noBar = null;
+function toggleAgentBar() {
+  const t = vscode.window.tabGroups.activeTabGroup.activeTab;
+  const ours = !!t && t.input instanceof vscode.TabInputTextDiff && [SCHEME, TURN].includes(t.input.original.scheme);
+  if (ours && !noBar) noBar = hideAgentBar(); else if (!ours && noBar) { noBar.dispose(); noBar = null; }
 }
 
 function showActive() {
+  toggleAgentBar();
   const id = activeId();
   const roots = api.repositories.map((r) => r.rootUri.fsPath);
   if (!roots.includes(repo)) repo = roots.find((r) => inRepo(r).length) || roots[0] || null;
@@ -485,7 +520,9 @@ async function activate(context) {
     // The list the button was pressed on decides the repository, even if another file was opened since.
     if (m.type === 'keepAll' && m.root) act(() => all('keep', m.root));
     if (m.type === 'undoAll' && m.root) act(() => all('undo', m.root));
-    if (['review', 'repo', 'thread', 'range', 'send', 'openT3'].includes(m.type)) vscode.commands.executeCommand(`keepUndo.${m.type}`);
+    if (m.type === 'menu' && Object.hasOwn(choices, m.kind)) openMenu(m.kind);
+    if (m.type === 'pick' && m.n === menu.n && menu.items[m.i]) aside(menu.items[m.i].pick)();
+    if (['review', 'send', 'openT3'].includes(m.type)) vscode.commands.executeCommand(`keepUndo.${m.type}`);
   }, () => loadThreads(repo));
 
   box = new Box((type, link) => act(async () => {
@@ -507,7 +544,7 @@ async function activate(context) {
   const cmd = (name, fn) => vscode.commands.registerCommand(`keepUndo.${name}`, fn);
 
   context.subscriptions.push(
-    box, { dispose: () => plain && plain.dispose() }, vscode.window.onDidChangeTextEditorSelection(placeBox),
+    box, { dispose: () => { if (plain) plain.dispose(); if (noBar) noBar.dispose(); } }, vscode.window.onDidChangeTextEditorSelection(placeBox),
     lensChanged, baseChanged, marks.added, marks.deleted,
     vscode.window.registerWebviewViewProvider('keepUndo.files', panel, { webviewOptions: { retainContextWhenHidden: false } }),
     vscode.workspace.registerTextDocumentContentProvider(SCHEME, base),
@@ -529,9 +566,9 @@ async function activate(context) {
     cmd('previous', (link) => act(() => step(-1, link && link.c ? link : null))),
     cmd('keepAll', () => act(() => all('keep', repo))),
     cmd('undoAll', () => act(() => all('undo', repo))),
-    cmd('repo', choose),
-    cmd('thread', aside(chooseThread)),
-    cmd('range', aside(chooseRange)),
+    cmd('repo', () => choose('repo', 'Review changes in…')),
+    cmd('thread', aside(() => choose('thread', 'T3 thread for this checkout'))),
+    cmd('range', aside(() => choose('range', 'Show changes from…'))),
     cmd('send', aside(sendToThread)),
     cmd('openT3', aside(() => repo && t3.openApp(repo))),
     cmd('move', move),
@@ -539,7 +576,7 @@ async function activate(context) {
   );
   api.repositories.forEach(watch);
   follow();
-  return { boxes, boxShown: () => !!box.inset, boxFloats: () => box.floats, t3View, turnFiles: () => (t3s.get(repo)?.files || []).map((f) => `${f.kind} ${f.rel}`) }; // for tests
+  return { panel, boxes, boxShown: () => !!box.inset, boxFloats: () => box.floats, t3View, turnFiles: () => (t3s.get(repo)?.files || []).map((f) => `${f.kind} ${f.rel}`) }; // for tests
 }
 
 module.exports = { activate, deactivate() {} };
