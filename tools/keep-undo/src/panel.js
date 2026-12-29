@@ -80,7 +80,8 @@ svg{display:block;flex:none;width:16px;height:16px;fill:none;stroke:currentColor
 /* the list */
 #box{border:1px solid var(--line);border-radius:8px;overflow:hidden}
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:2px;padding:4px 4px 4px 12px;border-bottom:1px solid var(--line)}
-#count{flex:1 0 auto;opacity:.65;white-space:nowrap}
+#count{flex:none;opacity:.65;white-space:nowrap}
+#sum{flex:1 0 auto;margin-left:4px}
 header button{opacity:.75}header button:hover{opacity:1}
 #review{opacity:1;margin-left:2px;background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground)}
 #review:hover{background:var(--vscode-button-secondaryHoverBackground)}
@@ -115,10 +116,11 @@ header button{opacity:.75}header button:hover{opacity:1}
 <button id="repo" class="pill" data-menu="repo" title="Choose repository" hidden><span class="cut"></span>${CHEVRON}</button>
 <div id="bar" hidden><button id="thread" class="pill" data-menu="thread"><span class="dot"></span><span class="cut"></span>${CHEVRON}</button><button id="range" class="pill" data-menu="range" title="Choose what to show"><span class="cut"></span>${CHEVRON}</button>
 <span id="tools"><button id="send" title="Send a message to this thread, with the selected code" aria-label="Send to thread"><svg viewBox="0 0 16 16"><path d="M8 13V3.5M4 7.5l4-4 4 4"/></svg></button><button id="openT3" title="Open this project in T3" aria-label="Open in T3"><svg viewBox="0 0 16 16"><path d="M9.5 3H13v3.5M13 3L7.5 8.5M7 4H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V9"/></svg></button></span></div>
-<div id="box" hidden><header><span id="count"></span><button id="undoAll">Undo All</button><button id="keepAll" title="Stage every file in this list">Stage All</button><button id="review">Review</button></header><div id="rows"></div></div>
+<div id="box" hidden><header><span id="count"></span><span id="sum" class="n" title="Lines added and removed in all files"></span><button id="undoAll">Undo All</button><button id="keepAll" title="Stage every file in this list">Stage All</button><button id="review">Review</button></header><div id="rows"></div></div>
 <div id="empty" hidden>Nothing to review.</div>
 <div id="menu" role="menu" hidden></div>
 <script nonce="${nonce}">
+const lines = (added, removed) => [added || !removed ? el('span', 'add', '+' + added) : '', removed ? el('span', 'del', '-' + removed) : ''];
 const api = acquireVsCodeApi(), $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 let root = null;
@@ -192,6 +194,9 @@ addEventListener('message', ({ data }) => {
   $('empty').textContent = turn ? 'No changes in this turn.' : 'Nothing to review.';
   $('box').hidden = !files.length; $('empty').hidden = !!files.length;
   $('count').textContent = files.length + (files.length === 1 ? ' File' : ' Files');
+  // Binary and conflicted files have no line counts.
+  const total = (key) => files.reduce((sum, f) => sum + (f[key] || 0), 0), added = total('added'), removed = total('removed');
+  $('sum').replaceChildren(...(added || removed ? lines(added, removed) : []));
   $('rows').replaceChildren(...files.map((f) => {
     const row = el('div', 'row' + (f.id === active ? ' active' : ''));
     row.title = f.path; row.tabIndex = 0;
@@ -206,7 +211,7 @@ addEventListener('message', ({ data }) => {
     const n = el('span', 'n');
     if (f.kind === '!') n.append(el('span', 'del', 'conflict'));
     else if (f.added === null) n.append(el('span', 'dim', 'binary'));
-    else { if (f.added || !f.removed) n.append(el('span', 'add', '+' + f.added)); if (f.removed) n.append(el('span', 'del', '-' + f.removed)); }
+    else n.append(...lines(f.added, f.removed));
     row.append(n);
     if (f.kind !== '!' && !turn) {
       const acts = el('span', 'acts');

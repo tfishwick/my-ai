@@ -2,7 +2,7 @@
   "name": "keep-undo",
   "displayName": "Keep / Undo",
   "description": "Review unstaged changes chunk by chunk: Keep stages, Undo restores.",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "publisher": "local",
   "private": true,
   "license": "UNLICENSED",
