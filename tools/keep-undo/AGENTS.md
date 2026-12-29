@@ -7,7 +7,7 @@ No dependencies and no process of its own.
   file list, `src/icons.js` reads icons from the active icon theme.
 - `choices` in `extension.js` fills both the panel's dropdowns and the matching Cmd+Shift+P commands. Add a choice there, once.
 - `src/t3.js` reads T3 threads with the `t3 thread` command and T3's per-turn snapshot refs. T3 missing or closed must never
-  affect the review: the thread rows just disappear. A turn view only shows; it never keeps or undoes. `send` starts an
+  affect the review: the thread rows just disappear. Only threads working in the open checkout are listed. A turn view only shows; it never keeps or undoes. `send` starts an
   agent run, so test it with a stand-in (`keepUndo.t3Path`), never a real thread.
 - No state of its own: the list is what git calls unstaged. Refreshes on the built-in git extension's events, no polling.
 - `src/box.js` is the floating-style box. It uses the proposed `editorInsets` API, so `argv.json` must list `local.keep-undo` under

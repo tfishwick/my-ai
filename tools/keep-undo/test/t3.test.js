@@ -43,3 +43,21 @@ test('changes in a turn, and since one, with untracked, deleted and staged files
   assert.equal(await g.textAt(r.root, s[0], 'a'), '1\n2\n');
   assert.equal(await g.textAt(r.root, s[0], 'later'), '');
 });
+
+test('only open threads of this checkout, newest first, without ones that cannot be looked up', async (t) => {
+  const r = repo(t), other = path.join(r.root, 'other'), bin = path.join(r.root, 't3');
+  r.sh('worktree', 'add', '-q', other);
+  const where = { main1: null, wt: other, main2: r.root, broken: 'fail' };
+  const list = [...Object.keys(where), 'done', 'child'].map((threadId) => ({
+    threadId, title: threadId, status: 'idle', updatedAt: '1', latestRunId: `run:thread:${threadId}:ordinal:3`,
+    settled: threadId === 'done', parentThreadId: threadId === 'child' ? 'main1' : null }));
+  fs.writeFileSync(bin, `#!${process.execPath}
+const [, verb, id] = process.argv.slice(2), where = ${JSON.stringify(where)};
+if (where[id] === 'fail') process.exit(1);
+console.log(JSON.stringify(verb === 'list' ? ${JSON.stringify(list)} : { thread: { worktreePath: where[id] }, messages: [] }));
+`, { mode: 0o755 });
+  t3.setPath(bin); t.after(() => t3.setPath(''));
+  const ids = async (root) => (await t3.threads(root)).map((x) => x.id);
+  assert.deepEqual(await ids(r.root), ['main1', 'main2']);
+  assert.deepEqual(await ids(other), ['wt']);
+});

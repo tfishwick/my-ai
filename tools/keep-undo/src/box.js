@@ -18,7 +18,9 @@ const available = (() => {
 // working (`floats` turns false) it goes back to having its own rows.
 const EDITOR = '.modified-in-monaco-diff-editor';
 const style = (css) => vscode.window.createTextEditorDecorationType({ textDecoration: `none; ${css}` });
-const floating = () => style(`${EDITOR} .view-zones > div > iframe.webview:not(&) { position: absolute !important; top: 4px !important; left: auto !important; right: 0 !important; width: 310px !important; height: 28px !important; }`);
+// With long lines the row is as wide as the longest one, so the box sticks to the edge of what is in view instead of the
+// row's end. That needs `overflow: clip` on the lines, or they count as the thing that scrolls; they are clipped either way.
+const floating = () => style(`${EDITOR} .lines-content:not(&) { overflow: clip !important; } ${EDITOR} .view-zones > div > iframe.webview:not(&) { display: block !important; position: sticky !important; top: auto !important; left: auto !important; right: 0 !important; margin: 4px 0 0 auto !important; width: 310px !important; height: 28px !important; }`);
 // Whole lines in one shade of red or green, without brighter words inside them.
 const plainColors = () => style(`.monaco-diff-editor :is(.char-insert, .char-delete):not(&) { background: transparent !important; border: 0 !important; }`);
 // Grok Build's own "Undo File / Keep File" bar. It is about its chat agent's edits, and its Undo knows nothing of later ones.

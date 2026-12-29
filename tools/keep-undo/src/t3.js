@@ -35,17 +35,14 @@ async function place(t) {
 
 const real = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
 
-// Open threads of the project this checkout belongs to, newest first. `here`: the thread works in this very checkout.
+// Open threads that work in this very checkout, newest first. One whose checkout can't be looked up is left out.
 async function threads(root) {
   const main = (await git(root, ['worktree', 'list', '--porcelain', '-z'])).toString().split('\0')[0].replace(/^worktree /, '');
   const all = JSON.parse(await t3(['thread', 'list', '--project', main, '--json']));
   const open = all.filter((t) => !t.settled && !t.parentThreadId);
-  return Promise.all(open.map(async (t) => {
-    const worktree = await place(t).catch(() => null);
-    return {
-      id: t.threadId, title: t.title, status: t.waitingForInput ? 'waiting' : t.status, turn: turnOf(t.latestRunId),
-      worktree, here: real(worktree || main) === real(root),
-    };
+  const here = await Promise.all(open.map((t) => place(t).then((worktree) => real(worktree || main) === real(root), () => false)));
+  return open.filter((_, i) => here[i]).map((t) => ({
+    id: t.threadId, title: t.title, status: t.waitingForInput ? 'waiting' : t.status, turn: turnOf(t.latestRunId),
   }));
 }
 

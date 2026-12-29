@@ -78,7 +78,8 @@ function activeId() {
 
 // ---- T3 threads and turns ----
 
-const threadOf = (s) => s && s.threads && (s.threads.find((t) => t.id === s.picked) || s.threads.find((t) => t.here) || null);
+const threadOf = (s) => s && s.threads && (s.threads.find((t) => t.id === s.picked) || s.threads[0] || null);
+const NO_THREADS = 'No T3 threads for this checkout';
 
 // Ask T3 again, at most every few seconds however often git reports something.
 async function loadThreads(root, now) {
@@ -105,7 +106,7 @@ async function loadThreads(root, now) {
 // The two sides of what is on show: { from, to } with to = null for the files on disk.
 async function sides(root, s) {
   const t = threadOf(s);
-  if (!t || !t.here || s.range == null) return null;
+  if (!t || s.range == null) return null;
   const snaps = await t3.snapshots(root, t.id);
   const turn = s.range === 'last' ? t.turn : s.range;
   const from = snaps[turn - 1], to = s.range === 'last' ? null : snaps[turn];
@@ -139,17 +140,16 @@ async function openTurn(f, s) {
 const choices = {
   async thread() {
     const root = repo, s = t3s.get(root), now = threadOf(s);
-    if (!s || !s.threads) throw new Error(s && s.error ? s.error : 'No threads here.');
-    return [...s.threads].sort((a, b) => b.here - a.here).map((t) => ({
-      label: t.title, status: t.status, on: t === now, group: t.here ? 'This checkout' : 'Other checkouts',
-      note: t.here ? '' : path.basename(t.worktree || 'main folder'),
+    if (!s || !s.threads || !s.threads.length) throw new Error((s && !s.threads && s.error) || NO_THREADS);
+    return s.threads.map((t) => ({
+      label: t.title, status: t.status, on: t === now,
       pick: async () => { Object.assign(s, { picked: t.id, range: null }); await readTurn(root); showActive(); },
     }));
   },
 
   async range() {
     const root = repo, s = t3s.get(root), t = threadOf(s);
-    if (!t || !t.here) return [];
+    if (!t) return [];
     const [snaps, asked] = await Promise.all([t3.snapshots(root, t.id), t3.prompts(t.id).catch(() => ({}))]);
     const item = (range, label, note, group) => ({
       label, note, group, on: (s.range ?? null) === range,
@@ -202,7 +202,7 @@ async function sendToThread() {
   if (!root) return;
   if (!t3s.get(root)?.threads) await loadThreads(root, true);
   const t = threadOf(t3s.get(root));
-  if (!t) return vscode.window.showInformationMessage('No T3 thread is picked for this checkout. Choose one in the Keep / Undo panel.');
+  if (!t) return vscode.window.showInformationMessage(t3s.get(root)?.threads ? `${NO_THREADS}.` : `T3: ${t3s.get(root)?.error || 'not available'}`);
   let context = '';
   if (e && e.document.uri.scheme === 'file' && e.document.uri.fsPath.startsWith(root + path.sep)) {
     const { selection: sel, document: doc } = e, rel = path.relative(root, doc.uri.fsPath), code = doc.getText(sel);
@@ -222,11 +222,11 @@ async function sendToThread() {
 // What the panel shows about T3, or null to leave it out.
 function t3View() {
   const s = t3s.get(repo);
-  if (!s || !s.threads || !s.threads.length) return null;
+  if (!s || !s.threads) return null;
   const t = threadOf(s);
-  if (!t) return { title: 'Choose a T3 thread', status: '' };
+  if (!t) return { title: NO_THREADS, status: '' };
   const turn = s.range != null;
-  return { id: t.id, title: t.title, status: t.status, ranges: t.here, turn, range: !turn ? 'All unstaged' : s.range === 'last' ? 'Last prompt' : `Turn ${s.range}` };
+  return { id: t.id, title: t.title, status: t.status, ranges: true, turn, range: !turn ? 'All unstaged' : s.range === 'last' ? 'Last prompt' : `Turn ${s.range}` };
 }
 
 // Show the repository of the file being looked at. Files outside every repository change nothing.
