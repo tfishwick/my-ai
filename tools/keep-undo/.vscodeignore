@@ -1,0 +1,5 @@
+test/**
+.gitignore
+AGENTS.md
+CLAUDE.md
+*.vsix

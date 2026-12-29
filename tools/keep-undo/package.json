@@ -1,0 +1,89 @@
+{
+  "name": "keep-undo",
+  "displayName": "Keep / Undo",
+  "description": "Review unstaged changes chunk by chunk: Keep stages, Undo restores.",
+  "version": "0.5.0",
+  "publisher": "local",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": { "vscode": "^1.100.0" },
+  "categories": ["SCM Providers"],
+  "enabledApiProposals": ["editorInsets"],
+  "main": "./src/extension.js",
+  "extensionDependencies": ["vscode.git"],
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": { "untrustedWorkspaces": { "supported": false }, "virtualWorkspaces": false },
+  "scripts": {
+    "test": "node --test",
+    "package": "npx --yes @vscode/vsce package --allow-missing-repository --skip-license -o keep-undo.vsix"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [{ "id": "keepUndo", "title": "Keep / Undo", "icon": "media/icon.svg" }]
+    },
+    "views": {
+      "keepUndo": [{ "id": "keepUndo.files", "name": "Changes", "type": "webview", "icon": "media/icon.svg" }]
+    },
+    "commands": [
+      { "command": "keepUndo.review", "title": "Review", "category": "Keep / Undo" },
+      { "command": "keepUndo.keep", "title": "Keep Change", "category": "Keep / Undo", "icon": "$(check)", "enablement": "keepUndo.active" },
+      { "command": "keepUndo.undo", "title": "Undo Change", "category": "Keep / Undo", "icon": "$(discard)", "enablement": "keepUndo.active" },
+      { "command": "keepUndo.next", "title": "Next Change", "category": "Keep / Undo", "enablement": "keepUndo.active" },
+      { "command": "keepUndo.previous", "title": "Previous Change", "category": "Keep / Undo", "enablement": "keepUndo.active" },
+      { "command": "keepUndo.move", "title": "Move to Other Side", "category": "Keep / Undo", "icon": "$(arrow-swap)" },
+      { "command": "keepUndo.thread", "title": "Choose T3 Thread", "category": "Keep / Undo" },
+      { "command": "keepUndo.range", "title": "Choose What to Show (Unstaged or a T3 Turn)", "category": "Keep / Undo" },
+      { "command": "keepUndo.send", "title": "Send to T3 Thread…", "category": "Keep / Undo" },
+      { "command": "keepUndo.openT3", "title": "Open in T3", "category": "Keep / Undo" },
+      { "command": "keepUndo.repo", "title": "Choose Repository", "category": "Keep / Undo" },
+      { "command": "keepUndo.keepAll", "title": "Keep All", "category": "Keep / Undo" },
+      { "command": "keepUndo.undoAll", "title": "Undo All", "category": "Keep / Undo" }
+    ],
+    "menus": {
+      "editor/title": [
+        { "command": "keepUndo.undo", "when": "keepUndo.active && !keepUndo.box", "group": "navigation@-101" },
+        { "command": "keepUndo.keep", "when": "keepUndo.active && !keepUndo.box", "group": "navigation@-100" }
+      ],
+      "editor/context": [{ "command": "keepUndo.send", "when": "resourceScheme == file", "group": "z_keepUndo" }],
+      "view/title": [{ "command": "keepUndo.move", "when": "view == keepUndo.files", "group": "navigation" }]
+    },
+    "keybindings": [
+      { "command": "keepUndo.keep", "key": "ctrl+y", "mac": "cmd+y", "when": "keepUndo.active && editorTextFocus" },
+      { "command": "keepUndo.undo", "key": "ctrl+n", "mac": "cmd+n", "when": "keepUndo.active && editorTextFocus" },
+      { "command": "keepUndo.send", "key": "ctrl+alt+l", "mac": "cmd+alt+l", "when": "editorTextFocus" }
+    ],
+    "configuration": {
+      "title": "Keep / Undo",
+      "properties": {
+        "keepUndo.plainColors": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show changed lines in one shade, without highlighting the changed words. Applies to every diff."
+        },
+        "keepUndo.t3Path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Where the t3 command is. Empty: look in the usual places."
+        },
+        "diffEditor.compactMode": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show one column of line numbers in inline diffs: the new file's."
+        },
+        "diffEditor.renderOverviewRuler": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the wide red and green strip beside the scrollbar in diffs."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "diffEditor.renderIndicators": false,
+      "diffEditor.renderGutterMenu": false,
+      "diffEditor.renderSideBySide": false,
+      "diffEditor.codeLens": true,
+      "diffEditor.ignoreTrimWhitespace": false
+    }
+  }
+}

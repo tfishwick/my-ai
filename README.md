@@ -1,17 +1,10 @@
 # my-ai
 
-Personal AI setup: skills for every Claude Code session.
+Generic Claude Code skills and small tools. This repo is public: nothing about an employer, a customer or a private repo
+belongs here. See [AGENTS.md](AGENTS.md).
 
-- `skills/`: account-wide Claude Code skills. `~/.claude/skills` is a link to this folder, so a skill
-  added here is live in every session at once. One folder per skill, with a `SKILL.md` inside. Add
-  `disable-model-invocation: true` to a skill's front matter to run it only when typed as `/name`.
-
-Agent-specific skills live in each agent's own folder (`<agent>/.claude/skills`), and project skills
-in their repo (`.claude/skills`); neither belongs here.
-
-Setup on a new machine:
-
-```sh
-git clone git@github.com:tfishwick/my-ai.git ~/t/my-ai
-ln -s ~/t/my-ai/skills ~/.claude/skills
-```
+- [tools/keep-undo](tools/keep-undo/AGENTS.md): review unstaged changes chunk by chunk in Cursor / Grok Build and VS Code
+- [skills/vscode](skills/vscode/SKILL.md): open VS Code in the T3 Code side panel
+- [skills/microapp](skills/microapp/SKILL.md): how to build small local tools
+- [skills/AGENTS.md](skills/AGENTS.md): how to add or change a skill
+- [tools/AGENTS.md](tools/AGENTS.md): how to build the small apps in `tools/`
