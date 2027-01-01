@@ -1,0 +1,123 @@
+/* Shared look for microapps. Copy this file into the app and leave it unchanged; put app styles in their own file.
+   State comes from ARIA and HTML attributes, so what people see and what a screen reader says always agree. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #111113);
+  --box: light-dark(#f6f6f7, #19191c);
+  --on: light-dark(#ebebee, #26262b);
+  --line: light-dark(#e2e2e6, #2a2a2f);
+  --edge: light-dark(#85858f, #75757f); /* outline of a field */
+  --ink: light-dark(#18181b, #ededef);
+  --dim: light-dark(#5c5c65, #a0a0a9);
+  --accent: light-dark(#0a5cff, #6b9dff); /* selection, focus, links */
+  --good: light-dark(#007a46, #4cc38a);
+  --warn: light-dark(#8f5400, #f0b35a);
+  --bad: light-dark(#c62a22, #ff8a80);
+  --k1: light-dark(#6d6d77, #8b8b95); /* kinds of thing: at most five, one meaning each per app */
+  --k2: var(--accent);
+  --k3: light-dark(#7a3fc4, #b794f6);
+  --k4: var(--good);
+  --k5: var(--warn);
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+}
+*, ::before, ::after { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1 { font-size: 20px; line-height: 1.25; font-weight: 600; }
+h2 { font-size: 16px; line-height: 1.3; font-weight: 600; }
+h3 { font-size: 14px; font-weight: 600; }
+small { font-size: 13px; color: var(--dim); }
+a { color: var(--accent); }
+code, pre { font: 13px/1.5 var(--mono); }
+pre { margin: 0; padding: var(--s3); background: var(--box); border-radius: 8px; overflow: auto; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:disabled { cursor: default; }
+[hidden] { display: none !important; }
+
+/* Frame: bar, content that scrolls inside itself, optional footer. The page never scrolls. */
+.ui-app { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.ui-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); }
+.ui-main { overflow: auto; scrollbar-gutter: stable; padding: var(--s4); }
+.ui-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.ui-stack { display: grid; grid-auto-rows: max-content; gap: var(--s4); align-content: start; }
+.ui-split { height: 100%; display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr); }
+.ui-split > * { overflow: auto; scrollbar-gutter: stable; }
+.ui-split > * + * { border-left: 1px solid var(--line); }
+
+/* Tabs, toggles and quiet buttons share one shape. On = aria-pressed, aria-selected or aria-current. */
+.ui-tab, .ui-toggle, .ui-quiet { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 3px 10px; border-radius: 6px; color: var(--dim); }
+.ui-quiet { color: var(--ink); }
+.ui-tab:hover, .ui-toggle:hover { color: var(--ink); }
+.ui-quiet:hover:not(:disabled) { background: var(--on); }
+.ui-tab:is([aria-pressed=true], [aria-selected=true], [aria-current]:not([aria-current=false])) { color: var(--ink); background: var(--on); }
+.ui-toggle[aria-pressed=true] { color: var(--ink); }
+.ui-toggle[aria-pressed=false] .ui-dot { background: none; box-shadow: inset 0 0 0 1.5px var(--dim); }
+
+/* States never change size. Count: always shown, with room for two digits; set --digits for more.
+   Swap: labels that replace each other, stacked so the longest sets the width. Mark the ones not showing aria-hidden="true". */
+.ui-count { flex: none; display: inline-block; min-width: calc(var(--digits, 2) * 1ch); text-align: right; font-size: 13px; }
+.ui-swap { display: inline-grid; }
+.ui-swap > * { grid-area: 1 / 1; }
+.ui-swap > [aria-hidden=true] { visibility: hidden; }
+
+/* One .ui-button per screen: the thing people came to do. */
+.ui-button { min-height: 30px; padding: 4px 14px; border-radius: 7px; background: var(--ink); color: var(--bg); font-weight: 600; text-align: center; }
+.ui-button.bad { background: var(--bad); }
+:is(.ui-button, .ui-button.bad):disabled { background: var(--on); color: var(--dim); }
+.ui-quiet.bad { color: var(--bad); }
+.ui-quiet:disabled { color: var(--dim); }
+
+.ui-field { display: grid; gap: var(--s1); }
+.ui-field > :first-child { font-size: 13px; color: var(--dim); }
+.ui-input { width: 100%; min-height: 32px; padding: 5px 10px; background: var(--bg); border: 1px solid var(--edge); border-radius: 7px; }
+.ui-input::placeholder { color: var(--dim); opacity: 1; }
+.ui-input[aria-invalid=true] { border-color: var(--bad); }
+.ui-error { font-size: 13px; color: var(--bad); }
+
+/* Dot: a kind or a state, always next to a word. Set the colour with style="--c: var(--k2)". */
+.ui-dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--k1)); }
+.ui-status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--dim); }
+
+.ui-card { background: var(--box); border: 1px solid var(--line); border-radius: 10px; padding: var(--s3); }
+.ui-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border-radius: 6px; }
+.ui-row > .grow { flex: 1; }
+.ui-row :is(b, small, code) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-row b { font-weight: 500; }
+.ui-row code { color: var(--dim); }
+button.ui-row:hover { background: var(--on); }
+.ui-row:is([aria-pressed=true], [aria-selected=true], [aria-current]:not([aria-current=false])) { background: var(--on); box-shadow: inset 0 0 0 1px var(--accent); }
+.ui-row.changed { background: color-mix(in srgb, var(--good) 14%, transparent); }
+
+.ui-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s1) var(--s4); }
+.ui-facts dt { color: var(--dim); }
+.ui-facts dd { overflow-wrap: anywhere; }
+
+.ui-scroll { overflow-x: auto; }
+.ui-table { width: 100%; border-collapse: collapse; }
+.ui-table :is(th, td) { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--line); }
+.ui-table th { position: sticky; top: 0; background: var(--bg); font-size: 13px; font-weight: 500; color: var(--dim); }
+.ui-table .num { text-align: right; }
+
+/* Notice: something needs attention. Empty: nothing here, and what to do about it. */
+.ui-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); padding: var(--s2) var(--s3); border-radius: 8px; background: color-mix(in srgb, var(--c, var(--warn)) 12%, var(--bg)); }
+.ui-empty { display: grid; justify-items: center; gap: var(--s3); padding: 48px var(--s4); text-align: center; color: var(--dim); }
+
+.ui-dialog { width: min(420px, calc(100vw - 32px)); padding: var(--s4); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
+.ui-dialog::backdrop { background: rgb(0 0 0 / .5); }
+.ui-actions { display: flex; justify-content: flex-end; gap: var(--s2); }
+
+/* Composer: a message or command box with its context above and its state below. */
+.ui-composer { background: var(--box); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; }
+.ui-composer:focus-within { border-color: var(--accent); }
+.ui-composer textarea { display: block; width: 100%; max-height: 140px; padding: 0; resize: none; field-sizing: content; background: none; border: 0; outline: 0; }
+.ui-composer textarea::placeholder { color: var(--dim); opacity: 1; }
+.ui-composer footer { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-top: var(--s2); }
+
+@media (max-width: 640px) { .ui-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr 1fr; } .ui-split > * + * { border-left: 0; border-top: 1px solid var(--line); } }
+@media (pointer: coarse) { .ui-tab, .ui-toggle, .ui-quiet, .ui-button, .ui-input, .ui-row { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

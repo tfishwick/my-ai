@@ -70,6 +70,7 @@ Run the app and show the output of each one that applies:
 | `references/server.md` | Always, before writing the proto or any Go                   |
 | `references/data.md`   | The app stores anything, shows live data or publishes events |
 | `references/web.md`    | A web UI was asked for                                       |
+| `references/design.md` | A web UI is being built or changed, before designing a screen |
 | `references/tui.md`    | A TUI was asked for                                          |
 
 ## Keep it light

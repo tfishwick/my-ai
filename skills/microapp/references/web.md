@@ -5,7 +5,7 @@
 - **Vite, React, TypeScript,** embedded in the Go binary (see below).
 - **Types from the proto** with `protoc-gen-es`. No hand-written API types.
 - **Base UI** (`@base-ui/react`) for dialogs, menus, selects and tabs. Plain HTML for the rest.
-- **Plain CSS** with a small shared set of CSS variables, so all the apps look related. If the user's other microapps have one, copy it.
+- **Plain CSS,** starting from the shared `assets/ui.css`, so all the apps look related. Follow `references/design.md`.
 - **TanStack Table** only when sorting or filtering is needed.
 - **TanStack Query** once more than a couple of screens fetch data.
 - **Skip** Next.js, Redux, Ant Design, and a router for a single page.

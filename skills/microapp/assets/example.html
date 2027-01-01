@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Microapp UI</title><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="ui.css"></head>
+<body>
+<!-- Every part on one page, so it has two main buttons. A real screen has one. -->
+<div class="ui-app">
+  <nav class="ui-bar">
+    <h1 style="font-size:14px">Jobs</h1>
+    <div class="ui-group" role="group" aria-label="View"><button class="ui-tab" aria-pressed="true">List</button><button class="ui-tab" aria-pressed="false">Table</button><button class="ui-tab" aria-pressed="false">Settings</button></div>
+  </nav>
+  <main class="ui-main ui-stack">
+    <div class="ui-group" role="group" aria-label="Show">
+      <button class="ui-toggle" aria-pressed="true"><i class="ui-dot"></i>Builds<span class="ui-count">12</span></button>
+      <button class="ui-toggle" aria-pressed="true"><i class="ui-dot" style="--c:var(--k2)"></i>Network<span class="ui-count">3</span></button>
+      <button class="ui-toggle" aria-pressed="true"><i class="ui-dot" style="--c:var(--k3)"></i>Agents<span class="ui-count">1</span></button>
+      <button class="ui-toggle" aria-pressed="false"><i class="ui-dot" style="--c:var(--k4)"></i>Database<span class="ui-count">0</span></button>
+    </div>
+    <div class="ui-notice" role="status"><span>Connection lost. These jobs may be out of date.</span><button class="ui-quiet">Reconnect</button></div>
+    <section class="ui-card"><button class="ui-row" aria-pressed="false"><i class="ui-dot"></i><span class="grow"><b>Build the API server</b><code>make build</code></span><small>12 s</small></button>
+      <button class="ui-row" aria-pressed="true"><i class="ui-dot" style="--c:var(--k2)"></i><span class="grow"><b>Fetch the latest prices</b><code>prices.fetch</code></span><small>running</small></button>
+      <button class="ui-row changed" aria-pressed="false"><i class="ui-dot" style="--c:var(--k3)"></i><span class="grow"><b>Review the change</b><code>agent.review</code></span><small>changed</small></button></section>
+    <dl class="ui-facts"><dt>Started</dt><dd>09:30:02</dd><dt>Folder</dt><dd><code>~/projects/example</code></dd><dt>State</dt><dd><span class="ui-status"><i class="ui-dot" style="--c:var(--good)"></i>Live</span></dd></dl>
+    <div class="ui-scroll"><table class="ui-table"><thead><tr><th>Job</th><th>State</th><th class="num">Time</th></tr></thead><tbody><tr><td>Build the API server</td><td>Done</td><td class="num">12.4 s</td></tr><tr><td>Fetch the latest prices</td><td>Running</td><td class="num">3.1 s</td></tr></tbody></table></div>
+    <label class="ui-field"><span>Name</span><input class="ui-input" value="Nightly build"></label>
+    <div class="ui-field"><label for="every">Run every</label><input id="every" class="ui-input" value="soon" aria-invalid="true" aria-describedby="every-error"><p id="every-error" class="ui-error">Use a time such as 10m or 1h.</p></div>
+    <div class="ui-group"><button class="ui-button"><span class="ui-swap"><span>Save</span><span aria-hidden="true">Saved</span></span></button><button class="ui-button" disabled><span class="ui-swap"><span aria-hidden="true">Save</span><span>Saved</span></span></button><button class="ui-quiet">Cancel</button><button class="ui-quiet bad" onclick="document.querySelector('dialog').showModal()">Delete job</button></div>
+    <div class="ui-empty"><p>No finished jobs yet. They show up here when one ends.</p><button class="ui-quiet">Run a job now</button></div>
+  </main>
+  <div style="padding:0 12px 12px"><form class="ui-composer" onsubmit="return false"><textarea rows="1" aria-label="Message" placeholder="Say what to change"></textarea><footer><span class="ui-status" role="status"><i class="ui-dot" style="--c:var(--good)"></i>Claude is listening</span><button class="ui-button">Send</button></footer></form></div>
+</div>
+<dialog class="ui-dialog" aria-labelledby="del"><form method="dialog" class="ui-stack"><h2 id="del">Delete “Nightly build”?</h2><p>Its history goes too. You can't undo this.</p><div class="ui-actions"><button class="ui-quiet">Cancel</button><button class="ui-button bad">Delete</button></div></form></dialog>
+<script>for (const b of document.querySelectorAll('.ui-toggle, .ui-card .ui-row')) b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true')</script>
+</body>
+</html>
