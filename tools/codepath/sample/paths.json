@@ -1,0 +1,28 @@
+[
+  {"name": "Orders, from a file to a reader", "items": [
+    {"b": "net", "how": "JSON on standard input", "what": "one order after another", "ext": "Order file"},
+    {"p": "Orders worker", "repo": "acme", "cmd": "acme worker", "by": "", "steps": [
+      {"k": "fn", "t": "Open the database and start the worker", "c": "main", "f": "cmd/worker/main.go", "line": 13, "src": "func main() {", "w": "", "l": "call", "via": "", "kids": [
+        {"k": "fn", "t": "Read and save side by side", "c": "Worker.Run", "f": "internal/orders/worker.go", "line": 13, "src": "func (w *Worker) Run(ctx context.Context, source *Source) error {", "w": "", "l": "call", "via": "", "kids": [
+          {"k": "fn", "t": "Read orders until the input ends", "c": "startReading", "f": "internal/orders/worker.go", "line": 24, "src": "func (w *Worker) startReading(ctx context.Context, source *Source, jobs chan<- Order) error {", "w": "", "l": "handoff", "via": "on its own goroutine", "kids": [
+            {"k": "fn", "t": "Pass on each order", "c": "readOrders", "f": "internal/orders/worker.go", "line": 36, "src": "func readOrders(source *Source, note func(Order), send func(Order) error) error {", "w": "", "lw": {"for source.Next()": "For every order in the input"}, "l": "call", "via": "", "kids": [
+              {"k": "net", "t": "Read the next order", "c": "source.Next", "f": "internal/orders/source.go", "line": 24, "src": "func (s *Source) Next() bool {", "w": "waits for input", "l": "call", "via": "", "kids": []},
+              {"k": "fn", "t": "Count it", "c": "noteOrder", "f": "internal/orders/worker.go", "line": 47, "src": "func (w *Worker) noteOrder(Order) {", "w": "", "site": "note(", "l": "callback", "via": "passed in as note", "kids": []},
+              {"k": "queue", "t": "Put it in the 64-order queue", "c": "jobs <- o", "f": "internal/orders/worker.go", "line": 28, "src": "case jobs <- o:", "w": "waits when full, and reading stops", "site": "send(", "l": "callback", "via": "passed in as send", "kids": []}
+            ]}
+          ]},
+          {"k": "fn", "t": "Take orders off the queue", "c": "saveOrders", "f": "internal/orders/worker.go", "line": 49, "src": "func (w *Worker) saveOrders(ctx context.Context, jobs <-chan Order) error {", "w": "", "lw": {"for o := range jobs": "For every queued order"}, "l": "call", "via": "", "kids": [
+            {"k": "db", "t": "Insert the order", "c": "store.Save", "f": "internal/orders/store.go", "line": 13, "src": "func (s *Store) Save(ctx context.Context, o Order) error {", "w": "waits for the database", "wr": true, "l": "call", "via": "", "kids": []}
+          ]}
+        ]}
+      ]}
+    ]},
+    {"b": "db", "how": "Database: orders table", "what": "one row per order", "ext": ""},
+    {"p": "Orders API", "repo": "acme", "cmd": "acme api", "by": "", "steps": [
+      {"k": "fn", "t": "Answer a request for one order", "c": "Server.GetOrder", "f": "internal/api/server.go", "line": 17, "src": "func (s *Server) GetOrder(w http.ResponseWriter, r *http.Request) {", "w": "", "l": "callback", "via": "called for each request", "kids": [
+        {"k": "db", "t": "Look the order up", "c": "store.Find", "f": "internal/orders/store.go", "line": 18, "src": "func (s *Store) Find(ctx context.Context, id string) (Order, error) {", "w": "waits for the database", "l": "call", "via": "", "kids": []},
+        {"k": "net", "t": "Send it as JSON", "c": "writeJSON", "f": "internal/api/server.go", "line": 30, "src": "func writeJSON(w http.ResponseWriter, v any) {", "w": "waits for a slow reader", "wr": true, "l": "call", "via": "", "kids": []}
+      ]}
+    ]}
+  ]}
+]

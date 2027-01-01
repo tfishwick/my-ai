@@ -1,0 +1,461 @@
+{
+ "type": "paths",
+ "paths": [
+  {
+   "name": "Orders, from a file to a reader",
+   "items": [
+    {
+     "b": "net",
+     "how": "JSON on standard input",
+     "what": "one order after another",
+     "ext": "Order file"
+    },
+    {
+     "p": "Orders worker",
+     "repo": "acme",
+     "cmd": "acme worker",
+     "by": "",
+     "steps": [
+      {
+       "k": "fn",
+       "t": "Open the database and start the worker",
+       "c": "main",
+       "f": "cmd/worker/main.go",
+       "line": 13,
+       "src": "func main() {\n  db, err := sql.Open(os.Getenv(\"DB_DRIVER\"), os.Getenv(\"DB_URL\"))\n  if err != nil {\n    log.Fatal(err)\n  }\n  worker := orders.NewWorker(orders.NewStore(db))\n  if err := worker.Run(context.Background(), orders.NewSource(os.Stdin)); err != nil {\n    log.Fatal(err)\n  }\n}",
+       "w": "",
+       "l": "call",
+       "via": "",
+       "kids": [
+        {
+         "k": "fn",
+         "t": "Read and save side by side",
+         "c": "Worker.Run",
+         "f": "internal/orders/worker.go",
+         "line": 13,
+         "src": "func (w *Worker) Run(ctx context.Context, source *Source) error {\n  ctx, cancel := context.WithCancel(ctx)\n  defer cancel()\n  jobs, failed := make(chan Order, 64), make(chan error, 1)\n  go func() { failed <- w.startReading(ctx, source, jobs) }()\n  if err := w.saveOrders(ctx, jobs); err != nil {\n    return err\n  }\n  return <-failed\n}",
+         "w": "",
+         "l": "call",
+         "via": "",
+         "kids": [
+          {
+           "k": "fn",
+           "t": "Read orders until the input ends",
+           "c": "startReading",
+           "f": "internal/orders/worker.go",
+           "line": 24,
+           "src": "func (w *Worker) startReading(ctx context.Context, source *Source, jobs chan<- Order) error {\n  defer close(jobs)\n  return readOrders(source, w.noteOrder, func(o Order) error {\n    select {\n    case jobs <- o:\n      return nil\n    case <-ctx.Done():\n      return ctx.Err()\n    }\n  })\n}",
+           "w": "",
+           "l": "handoff",
+           "via": "on its own goroutine",
+           "kids": [
+            {
+             "k": "fn",
+             "t": "Pass on each order",
+             "c": "readOrders",
+             "f": "internal/orders/worker.go",
+             "line": 36,
+             "src": "func readOrders(source *Source, note func(Order), send func(Order) error) error {\n  for source.Next() {\n    o := source.Order()\n    note(o)\n    if err := send(o); err != nil {\n      return err\n    }\n  }\n  return source.Err()\n}",
+             "w": "",
+             "lw": {
+              "for source.Next()": "For every order in the input"
+             },
+             "l": "call",
+             "via": "",
+             "kids": [
+              {
+               "k": "net",
+               "t": "Read the next order",
+               "c": "source.Next",
+               "f": "internal/orders/source.go",
+               "line": 24,
+               "src": "func (s *Source) Next() bool {\n  s.next = Order{}\n  s.err = s.in.Decode(&s.next)\n  return s.err == nil\n}",
+               "w": "waits for input",
+               "l": "call",
+               "via": "",
+               "kids": [],
+               "on": 1,
+               "lp": {
+                "fn": "readOrders",
+                "head": "for source.Next()"
+               },
+               "loops": [],
+               "hl": {
+                "blocking": "self",
+                "writes": "",
+                "handoffs": ""
+               },
+               "chans": [],
+               "missing": false,
+               "n": 5,
+               "now": "func (s *Source) Next() bool {\n  s.next = Order{}\n  s.err = s.in.Decode(&s.next)\n  return s.err == nil\n}",
+               "raw": "func (s *Source) Next() bool {\n\ts.next = Order{}\n\ts.err = s.in.Decode(&s.next)\n\treturn s.err == nil\n}",
+               "calls": []
+              },
+              {
+               "k": "fn",
+               "t": "Count it",
+               "c": "noteOrder",
+               "f": "internal/orders/worker.go",
+               "line": 47,
+               "src": "func (w *Worker) noteOrder(Order) {\n  w.seen++\n}",
+               "w": "",
+               "site": "note(",
+               "l": "callback",
+               "via": "passed in as note",
+               "kids": [],
+               "on": 3,
+               "lp": {
+                "fn": "readOrders",
+                "head": "for source.Next()"
+               },
+               "loops": [],
+               "hl": {
+                "blocking": "",
+                "writes": "",
+                "handoffs": ""
+               },
+               "chans": [],
+               "missing": false,
+               "n": 3,
+               "now": "func (w *Worker) noteOrder(Order) {\n  w.seen++\n}",
+               "raw": "func (w *Worker) noteOrder(Order) {\n\tw.seen++\n}",
+               "calls": []
+              },
+              {
+               "k": "queue",
+               "t": "Put it in the 64-order queue",
+               "c": "jobs <- o",
+               "f": "internal/orders/worker.go",
+               "line": 28,
+               "src": "    case jobs <- o:",
+               "w": "waits when full, and reading stops",
+               "site": "send(",
+               "l": "callback",
+               "via": "passed in as send",
+               "kids": [],
+               "on": 4,
+               "lp": {
+                "fn": "readOrders",
+                "head": "for source.Next()"
+               },
+               "loops": [],
+               "hl": {
+                "blocking": "self",
+                "writes": "",
+                "handoffs": ""
+               },
+               "chans": [],
+               "missing": false,
+               "n": 1,
+               "now": "    case jobs <- o:",
+               "raw": "\t\tcase jobs <- o:"
+              }
+             ],
+             "on": 2,
+             "lp": null,
+             "loops": [
+              {
+               "at": 1,
+               "end": 7,
+               "head": "for source.Next()",
+               "waits": [],
+               "held": [
+                "source.Next",
+                "jobs <- o"
+               ],
+               "hl": {
+                "blocking": "via",
+                "writes": ""
+               },
+               "say": "For every order in the input"
+              }
+             ],
+             "hl": {
+              "blocking": "via",
+              "writes": "",
+              "handoffs": ""
+             },
+             "chans": [],
+             "missing": false,
+             "n": 10,
+             "now": "func readOrders(source *Source, note func(Order), send func(Order) error) error {\n  for source.Next() {\n    o := source.Order()\n    note(o)\n    if err := send(o); err != nil {\n      return err\n    }\n  }\n  return source.Err()\n}",
+             "raw": "func readOrders(source *Source, note func(Order), send func(Order) error) error {\n\tfor source.Next() {\n\t\to := source.Order()\n\t\tnote(o)\n\t\tif err := send(o); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\treturn source.Err()\n}",
+             "calls": [
+              "Next",
+              "Order",
+              "Err"
+             ]
+            }
+           ],
+           "on": 4,
+           "lp": null,
+           "loops": [],
+           "hl": {
+            "blocking": "via",
+            "writes": "",
+            "handoffs": "self"
+           },
+           "chans": [],
+           "missing": false,
+           "n": 11,
+           "now": "func (w *Worker) startReading(ctx context.Context, source *Source, jobs chan<- Order) error {\n  defer close(jobs)\n  return readOrders(source, w.noteOrder, func(o Order) error {\n    select {\n    case jobs <- o:\n      return nil\n    case <-ctx.Done():\n      return ctx.Err()\n    }\n  })\n}",
+           "raw": "func (w *Worker) startReading(ctx context.Context, source *Source, jobs chan<- Order) error {\n\tdefer close(jobs)\n\treturn readOrders(source, w.noteOrder, func(o Order) error {\n\t\tselect {\n\t\tcase jobs <- o:\n\t\t\treturn nil\n\t\tcase <-ctx.Done():\n\t\t\treturn ctx.Err()\n\t\t}\n\t})\n}",
+           "calls": [
+            "readOrders"
+           ]
+          },
+          {
+           "k": "fn",
+           "t": "Take orders off the queue",
+           "c": "saveOrders",
+           "f": "internal/orders/worker.go",
+           "line": 51,
+           "src": "func (w *Worker) saveOrders(ctx context.Context, jobs <-chan Order) error {\n  for o := range jobs {\n    if err := w.store.Save(ctx, o); err != nil {\n      return err\n    }\n  }\n  return nil\n}",
+           "w": "",
+           "lw": {
+            "for o := range jobs": "For every queued order"
+           },
+           "l": "call",
+           "via": "",
+           "kids": [
+            {
+             "k": "db",
+             "t": "Insert the order",
+             "c": "store.Save",
+             "f": "internal/orders/store.go",
+             "line": 13,
+             "src": "func (s *Store) Save(ctx context.Context, o Order) error {\n  _, err := s.db.ExecContext(ctx, \"INSERT INTO orders (id, item, count) VALUES ($1, $2, $3)\", o.ID, o.Item, o.Count)\n  return err\n}",
+             "w": "waits for the database",
+             "wr": true,
+             "l": "call",
+             "via": "",
+             "kids": [],
+             "on": 2,
+             "lp": {
+              "fn": "saveOrders",
+              "head": "for o := range jobs"
+             },
+             "loops": [],
+             "hl": {
+              "blocking": "self",
+              "writes": "self",
+              "handoffs": ""
+             },
+             "chans": [],
+             "missing": false,
+             "n": 4,
+             "now": "func (s *Store) Save(ctx context.Context, o Order) error {\n  _, err := s.db.ExecContext(ctx, \"INSERT INTO orders (id, item, count) VALUES ($1, $2, $3)\", o.ID, o.Item, o.Count)\n  return err\n}",
+             "raw": "func (s *Store) Save(ctx context.Context, o Order) error {\n\t_, err := s.db.ExecContext(ctx, \"INSERT INTO orders (id, item, count) VALUES ($1, $2, $3)\", o.ID, o.Item, o.Count)\n\treturn err\n}",
+             "calls": []
+            }
+           ],
+           "on": 5,
+           "lp": null,
+           "loops": [
+            {
+             "at": 1,
+             "end": 5,
+             "head": "for o := range jobs",
+             "waits": [],
+             "held": [
+              "store.Save"
+             ],
+             "hl": {
+              "blocking": "via",
+              "writes": "via"
+             },
+             "say": "For every queued order"
+            }
+           ],
+           "hl": {
+            "blocking": "via",
+            "writes": "via",
+            "handoffs": ""
+           },
+           "chans": [],
+           "missing": false,
+           "n": 8,
+           "now": "func (w *Worker) saveOrders(ctx context.Context, jobs <-chan Order) error {\n  for o := range jobs {\n    if err := w.store.Save(ctx, o); err != nil {\n      return err\n    }\n  }\n  return nil\n}",
+           "raw": "func (w *Worker) saveOrders(ctx context.Context, jobs <-chan Order) error {\n\tfor o := range jobs {\n\t\tif err := w.store.Save(ctx, o); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\treturn nil\n}",
+           "calls": [
+            "Save"
+           ]
+          }
+         ],
+         "on": 6,
+         "lp": null,
+         "loops": [],
+         "hl": {
+          "blocking": "via",
+          "writes": "via",
+          "handoffs": ""
+         },
+         "chans": [
+          {
+           "name": "failed",
+           "type": "Order",
+           "size": 64,
+           "at": 3,
+           "where": "internal/orders/worker.go:16",
+           "made": "",
+           "from": [
+            "Worker.Run"
+           ],
+           "to": [
+            "Worker.Run"
+           ],
+           "full": "waits"
+          }
+         ],
+         "missing": false,
+         "n": 10,
+         "now": "func (w *Worker) Run(ctx context.Context, source *Source) error {\n  ctx, cancel := context.WithCancel(ctx)\n  defer cancel()\n  jobs, failed := make(chan Order, 64), make(chan error, 1)\n  go func() { failed <- w.startReading(ctx, source, jobs) }()\n  if err := w.saveOrders(ctx, jobs); err != nil {\n    return err\n  }\n  return <-failed\n}",
+         "raw": "func (w *Worker) Run(ctx context.Context, source *Source) error {\n\tctx, cancel := context.WithCancel(ctx)\n\tdefer cancel()\n\tjobs, failed := make(chan Order, 64), make(chan error, 1)\n\tgo func() { failed <- w.startReading(ctx, source, jobs) }()\n\tif err := w.saveOrders(ctx, jobs); err != nil {\n\t\treturn err\n\t}\n\treturn <-failed\n}",
+         "calls": [
+          "startReading",
+          "saveOrders"
+         ]
+        }
+       ],
+       "on": -1,
+       "lp": null,
+       "loops": [],
+       "hl": {
+        "blocking": "via",
+        "writes": "via",
+        "handoffs": ""
+       },
+       "chans": [],
+       "missing": false,
+       "n": 10,
+       "now": "func main() {\n  db, err := sql.Open(os.Getenv(\"DB_DRIVER\"), os.Getenv(\"DB_URL\"))\n  if err != nil {\n    log.Fatal(err)\n  }\n  worker := orders.NewWorker(orders.NewStore(db))\n  if err := worker.Run(context.Background(), orders.NewSource(os.Stdin)); err != nil {\n    log.Fatal(err)\n  }\n}",
+       "raw": "func main() {\n\tdb, err := sql.Open(os.Getenv(\"DB_DRIVER\"), os.Getenv(\"DB_URL\"))\n\tif err != nil {\n\t\tlog.Fatal(err)\n\t}\n\tworker := orders.NewWorker(orders.NewStore(db))\n\tif err := worker.Run(context.Background(), orders.NewSource(os.Stdin)); err != nil {\n\t\tlog.Fatal(err)\n\t}\n}",
+       "calls": [
+        "NewSource",
+        "NewStore",
+        "NewWorker",
+        "Run"
+       ]
+      }
+     ],
+     "home": "acme"
+    },
+    {
+     "b": "db",
+     "how": "Database: orders table",
+     "what": "one row per order",
+     "ext": ""
+    },
+    {
+     "p": "Orders API",
+     "repo": "acme",
+     "cmd": "acme api",
+     "by": "",
+     "steps": [
+      {
+       "k": "fn",
+       "t": "Answer a request for one order",
+       "c": "Server.GetOrder",
+       "f": "internal/api/server.go",
+       "line": 17,
+       "src": "func (s *Server) GetOrder(w http.ResponseWriter, r *http.Request) {\n  o, err := s.store.Find(r.Context(), r.PathValue(\"id\"))\n  if errors.Is(err, sql.ErrNoRows) {\n    http.NotFound(w, r)\n    return\n  }\n  if err != nil {\n    http.Error(w, \"could not read the order\", http.StatusInternalServerError)\n    return\n  }\n  writeJSON(w, o)\n}",
+       "w": "",
+       "l": "callback",
+       "via": "called for each request",
+       "kids": [
+        {
+         "k": "db",
+         "t": "Look the order up",
+         "c": "store.Find",
+         "f": "internal/orders/store.go",
+         "line": 18,
+         "src": "func (s *Store) Find(ctx context.Context, id string) (Order, error) {\n  o := Order{ID: id}\n  err := s.db.QueryRowContext(ctx, \"SELECT item, count FROM orders WHERE id = $1\", id).Scan(&o.Item, &o.Count)\n  return o, err\n}",
+         "w": "waits for the database",
+         "l": "call",
+         "via": "",
+         "kids": [],
+         "on": 1,
+         "lp": null,
+         "loops": [],
+         "hl": {
+          "blocking": "self",
+          "writes": "",
+          "handoffs": ""
+         },
+         "chans": [],
+         "missing": false,
+         "n": 5,
+         "now": "func (s *Store) Find(ctx context.Context, id string) (Order, error) {\n  o := Order{ID: id}\n  err := s.db.QueryRowContext(ctx, \"SELECT item, count FROM orders WHERE id = $1\", id).Scan(&o.Item, &o.Count)\n  return o, err\n}",
+         "raw": "func (s *Store) Find(ctx context.Context, id string) (Order, error) {\n\to := Order{ID: id}\n\terr := s.db.QueryRowContext(ctx, \"SELECT item, count FROM orders WHERE id = $1\", id).Scan(&o.Item, &o.Count)\n\treturn o, err\n}",
+         "calls": []
+        },
+        {
+         "k": "net",
+         "t": "Send it as JSON",
+         "c": "writeJSON",
+         "f": "internal/api/server.go",
+         "line": 30,
+         "src": "func writeJSON(w http.ResponseWriter, v any) {\n  w.Header().Set(\"Content-Type\", \"application/json\")\n  _ = json.NewEncoder(w).Encode(v)\n}",
+         "w": "waits for a slow reader",
+         "wr": true,
+         "l": "call",
+         "via": "",
+         "kids": [],
+         "on": 10,
+         "lp": null,
+         "loops": [],
+         "hl": {
+          "blocking": "self",
+          "writes": "self",
+          "handoffs": ""
+         },
+         "chans": [],
+         "missing": false,
+         "n": 4,
+         "now": "func writeJSON(w http.ResponseWriter, v any) {\n  w.Header().Set(\"Content-Type\", \"application/json\")\n  _ = json.NewEncoder(w).Encode(v)\n}",
+         "raw": "func writeJSON(w http.ResponseWriter, v any) {\n\tw.Header().Set(\"Content-Type\", \"application/json\")\n\t_ = json.NewEncoder(w).Encode(v)\n}",
+         "calls": []
+        }
+       ],
+       "on": -1,
+       "lp": null,
+       "loops": [],
+       "hl": {
+        "blocking": "via",
+        "writes": "via",
+        "handoffs": ""
+       },
+       "chans": [],
+       "missing": false,
+       "n": 12,
+       "now": "func (s *Server) GetOrder(w http.ResponseWriter, r *http.Request) {\n  o, err := s.store.Find(r.Context(), r.PathValue(\"id\"))\n  if errors.Is(err, sql.ErrNoRows) {\n    http.NotFound(w, r)\n    return\n  }\n  if err != nil {\n    http.Error(w, \"could not read the order\", http.StatusInternalServerError)\n    return\n  }\n  writeJSON(w, o)\n}",
+       "raw": "func (s *Server) GetOrder(w http.ResponseWriter, r *http.Request) {\n\to, err := s.store.Find(r.Context(), r.PathValue(\"id\"))\n\tif errors.Is(err, sql.ErrNoRows) {\n\t\thttp.NotFound(w, r)\n\t\treturn\n\t}\n\tif err != nil {\n\t\thttp.Error(w, \"could not read the order\", http.StatusInternalServerError)\n\t\treturn\n\t}\n\twriteJSON(w, o)\n}",
+       "calls": [
+        "writeJSON",
+        "Find"
+       ]
+      }
+     ],
+     "home": "acme"
+    }
+   ]
+  }
+ ],
+ "files": {
+  "cmd/worker/main.go": "// Command worker reads orders from standard input and saves them. Link a database driver to run it.\npackage main\n\nimport (\n\t\"context\"\n\t\"database/sql\"\n\t\"log\"\n\t\"os\"\n\n\t\"example.com/acme/internal/orders\"\n)\n\nfunc main() {\n\tdb, err := sql.Open(os.Getenv(\"DB_DRIVER\"), os.Getenv(\"DB_URL\"))\n\tif err != nil {\n\t\tlog.Fatal(err)\n\t}\n\tworker := orders.NewWorker(orders.NewStore(db))\n\tif err := worker.Run(context.Background(), orders.NewSource(os.Stdin)); err != nil {\n\t\tlog.Fatal(err)\n\t}\n}\n",
+  "internal/orders/worker.go": "package orders\n\nimport \"context\"\n\n// Worker moves orders from a source to the store.\ntype Worker struct {\n\tstore *Store\n\tseen  int\n}\n\nfunc NewWorker(store *Store) *Worker { return &Worker{store: store} }\n\nfunc (w *Worker) Run(ctx context.Context, source *Source) error {\n\tctx, cancel := context.WithCancel(ctx)\n\tdefer cancel()\n\tjobs, failed := make(chan Order, 64), make(chan error, 1)\n\tgo func() { failed <- w.startReading(ctx, source, jobs) }()\n\tif err := w.saveOrders(ctx, jobs); err != nil {\n\t\treturn err\n\t}\n\treturn <-failed\n}\n\nfunc (w *Worker) startReading(ctx context.Context, source *Source, jobs chan<- Order) error {\n\tdefer close(jobs)\n\treturn readOrders(source, w.noteOrder, func(o Order) error {\n\t\tselect {\n\t\tcase jobs <- o:\n\t\t\treturn nil\n\t\tcase <-ctx.Done():\n\t\t\treturn ctx.Err()\n\t\t}\n\t})\n}\n\nfunc readOrders(source *Source, note func(Order), send func(Order) error) error {\n\tfor source.Next() {\n\t\to := source.Order()\n\t\tnote(o)\n\t\tif err := send(o); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\treturn source.Err()\n}\n\nfunc (w *Worker) noteOrder(Order) {\n\tw.seen++\n}\n\nfunc (w *Worker) saveOrders(ctx context.Context, jobs <-chan Order) error {\n\tfor o := range jobs {\n\t\tif err := w.store.Save(ctx, o); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\treturn nil\n}\n",
+  "internal/orders/source.go": "package orders\n\nimport (\n\t\"encoding/json\"\n\t\"errors\"\n\t\"io\"\n)\n\ntype Order struct {\n\tID    string `json:\"id\"`\n\tItem  string `json:\"item\"`\n\tCount int    `json:\"count\"`\n}\n\n// Source reads one JSON order after another.\ntype Source struct {\n\tin   *json.Decoder\n\tnext Order\n\terr  error\n}\n\nfunc NewSource(r io.Reader) *Source { return &Source{in: json.NewDecoder(r)} }\n\nfunc (s *Source) Next() bool {\n\ts.next = Order{}\n\ts.err = s.in.Decode(&s.next)\n\treturn s.err == nil\n}\n\nfunc (s *Source) Order() Order { return s.next }\n\nfunc (s *Source) Err() error {\n\tif errors.Is(s.err, io.EOF) {\n\t\treturn nil\n\t}\n\treturn s.err\n}\n",
+  "internal/orders/store.go": "package orders\n\nimport (\n\t\"context\"\n\t\"database/sql\"\n)\n\n// Store keeps orders in the orders table.\ntype Store struct{ db *sql.DB }\n\nfunc NewStore(db *sql.DB) *Store { return &Store{db: db} }\n\nfunc (s *Store) Save(ctx context.Context, o Order) error {\n\t_, err := s.db.ExecContext(ctx, \"INSERT INTO orders (id, item, count) VALUES ($1, $2, $3)\", o.ID, o.Item, o.Count)\n\treturn err\n}\n\nfunc (s *Store) Find(ctx context.Context, id string) (Order, error) {\n\to := Order{ID: id}\n\terr := s.db.QueryRowContext(ctx, \"SELECT item, count FROM orders WHERE id = $1\", id).Scan(&o.Item, &o.Count)\n\treturn o, err\n}\n",
+  "internal/api/server.go": "package api\n\nimport (\n\t\"database/sql\"\n\t\"encoding/json\"\n\t\"errors\"\n\t\"net/http\"\n\n\t\"example.com/acme/internal/orders\"\n)\n\n// Server answers requests for saved orders.\ntype Server struct{ store *orders.Store }\n\nfunc NewServer(store *orders.Store) *Server { return &Server{store: store} }\n\nfunc (s *Server) GetOrder(w http.ResponseWriter, r *http.Request) {\n\to, err := s.store.Find(r.Context(), r.PathValue(\"id\"))\n\tif errors.Is(err, sql.ErrNoRows) {\n\t\thttp.NotFound(w, r)\n\t\treturn\n\t}\n\tif err != nil {\n\t\thttp.Error(w, \"could not read the order\", http.StatusInternalServerError)\n\t\treturn\n\t}\n\twriteJSON(w, o)\n}\n\nfunc writeJSON(w http.ResponseWriter, v any) {\n\tw.Header().Set(\"Content-Type\", \"application/json\")\n\t_ = json.NewEncoder(w).Encode(v)\n}\n"
+ },
+ "git": {
+  "name": "acme",
+  "branch": "main",
+  "commit": "abc1234",
+  "dirty": false
+ },
+ "repos": {
+  "acme": "/acme"
+ }
+}

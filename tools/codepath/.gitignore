@@ -1,0 +1,9 @@
+node_modules/
+site/vs/
+site/app.js
+site/app.css
+tui/codepath-tui
+# Real traces hold code from other repos. They belong in ~/.config/my-ai/codepath, never here.
+/paths.json
+*.log
+chat.json
